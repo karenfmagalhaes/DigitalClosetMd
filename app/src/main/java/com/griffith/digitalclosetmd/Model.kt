@@ -53,8 +53,24 @@ object ClosetRepository {
     }
 
     suspend fun addOutfit(name: String, itemIds: List<Int>) {
-        require(itemIds.distinct().size >= 2) { "An outfit must contain at least two different items." }
-        dao().insertOutfitWithItems(OutfitEntity(name = name), itemIds.distinct())
+        val uniqueIds = itemIds.distinct()
+
+        require(uniqueIds.size >= 2) {
+            "An outfit must contain at least two different items."
+        }
+
+        val existingItems = uniqueIds.mapNotNull {
+            dao().getItem(it)
+        }
+
+        require(existingItems.size == uniqueIds.size) {
+            "One or more clothing items no longer exist."
+        }
+
+        dao().insertOutfitWithItems(
+            OutfitEntity(name = name),
+            uniqueIds
+        )
     }
 
     suspend fun getItem(id: Int): ClothingItem? = dao().getItem(id)?.toModel()
@@ -81,10 +97,7 @@ object ClosetRepository {
     }
 
     suspend fun deleteItem(itemId: Int) {
-        // Foreign-key cascade removes references. Delete outfits that now contain fewer than 2 items.
-        dao().deleteItem(itemId)
-        // The DAO cleanup query below removes invalid outfits after the relation is updated.
-        dao().deleteOutfitsWithFewerThanTwoItems()
+        dao().deleteItemAndCleanUp(itemId)
     }
 
     private fun ClothingItemEntity.toModel() = ClothingItem(
