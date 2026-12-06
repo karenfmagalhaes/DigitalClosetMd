@@ -34,8 +34,8 @@ fun currentSeason(): String {
  * Builds a random outfit from the closet: one random item per category, using only items
  * that suit the season. Returns null if the closet is too small.
  */
-fun suggestOutfit(avoid: List<Int> = emptyList(), season: String = currentSeason()): Outfit? {
-    val usable = ClosetRepository.items.filter { it.season == season || it.season == SEASONS[2] }
+fun suggestOutfit(items: List<ClothingItem>, avoid: List<Int> = emptyList(), season: String = currentSeason()): Outfit? {
+    val usable = items.filter { it.season == season || it.season == SEASONS[2] }
 
     fun pickRandom(): List<ClothingItem> = Category.entries.mapNotNull { category ->
         usable.filter { it.category == category }.randomOrNull()
@@ -57,12 +57,13 @@ fun suggestOutfit(avoid: List<Int> = emptyList(), season: String = currentSeason
 @Composable
 fun OutfitSuggestionDialog(
     outfit: Outfit,
+    items: List<ClothingItem>,
     season: String,
     onSave: () -> Unit,
     onShare: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    val items = outfit.itemIds.mapNotNull { ClosetRepository.getItem(it) }
+    val outfitItems = outfit.itemIds.mapNotNull { id -> items.firstOrNull { it.id == id } }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -70,7 +71,7 @@ fun OutfitSuggestionDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items.forEach { item ->
+                    outfitItems.forEach { item ->
                         Column(
                             Modifier.weight(1f),
                             horizontalAlignment = Alignment.CenterHorizontally

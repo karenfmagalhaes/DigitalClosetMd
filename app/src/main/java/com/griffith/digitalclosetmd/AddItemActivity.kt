@@ -15,6 +15,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -38,6 +39,7 @@ class AddItemActivity : ComponentActivity() {
 @Composable
 fun AddItemScreen(onClose: () -> Unit) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     var name by rememberSaveable { mutableStateOf("") }
     var color by rememberSaveable { mutableStateOf("") }
     var category by rememberSaveable { mutableStateOf(Category.TOP) }
@@ -102,9 +104,16 @@ fun AddItemScreen(onClose: () -> Unit) {
             ChipSelector(SEASONS, season, { it }) { season = it }
             Button(
                 onClick = {
-                    ClosetRepository.addItem(name.trim(), category, color.trim().ifBlank { "n/a" }, season, photoUri)
-                    Toast.makeText(context, "Item saved", Toast.LENGTH_SHORT).show()
-                    onClose()
+                    scope.launch {
+                        runCatching {
+                            ClosetRepository.addItem(name.trim(), category, color.trim().ifBlank { "n/a" }, season, photoUri)
+                        }.onSuccess {
+                            Toast.makeText(context, "Item saved", Toast.LENGTH_SHORT).show()
+                            onClose()
+                        }.onFailure {
+                            Toast.makeText(context, "Could not save item: ${it.localizedMessage}", Toast.LENGTH_LONG).show()
+                        }
+                    }
                 },
                 enabled = name.isNotBlank(),
                 modifier = Modifier.fillMaxWidth()

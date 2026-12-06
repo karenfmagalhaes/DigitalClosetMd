@@ -20,6 +20,8 @@ import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.collectAsState
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -107,7 +109,8 @@ fun EmptyState(message: String) {
 fun ClosetTab(modifier: Modifier = Modifier) {
     val context = LocalContext.current
     var filter by rememberSaveable { mutableStateOf<Category?>(null) }
-    val visible = ClosetRepository.items.filter { filter == null || it.category == filter }
+    val closetItems by ClosetRepository.items.collectAsState(initial = emptyList())
+    val visible = closetItems.filter { filter == null || it.category == filter }
 
     Column(modifier) {
         Box(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
@@ -145,12 +148,15 @@ fun ClosetTab(modifier: Modifier = Modifier) {
 fun OutfitsTab(modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val haptics = LocalHapticFeedback.current
+    val scope = rememberCoroutineScope()
+    val closetItems by ClosetRepository.items.collectAsState(initial = emptyList())
+    val savedOutfits by ClosetRepository.outfits.collectAsState(initial = emptyList())
     val hasAccelerometer = rememberSensorAvailable(Sensor.TYPE_ACCELEROMETER)
     var suggestion by remember { mutableStateOf<Outfit?>(null) }
 
     // Builds a season-aware random outfit; called by a shake or by the Suggest button
     fun suggest() {
-        val next = suggestOutfit(avoid = suggestion?.itemIds ?: emptyList())
+        val next = suggestOutfit(closetItems, avoid = suggestion?.itemIds ?: emptyList())
         if (next == null) {
             Toast.makeText(
                 context,
@@ -182,7 +188,7 @@ fun OutfitsTab(modifier: Modifier = Modifier) {
             }
         }
 
-        if (ClosetRepository.outfits.isEmpty()) {
+        if (savedOutfits.isEmpty()) {
             EmptyState("No outfits saved.\nTap \"New outfit\" to combine your clothes, or shake for an idea.")
         } else {
             LazyColumn(
@@ -190,19 +196,19 @@ fun OutfitsTab(modifier: Modifier = Modifier) {
                 contentPadding = PaddingValues(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                items(ClosetRepository.outfits, key = { it.id }) { outfit ->
+                items(savedOutfits, key = { it.id }) { outfit ->
                     Card(Modifier.fillMaxWidth()) {
                         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
                                 Text(outfit.name, style = MaterialTheme.typography.titleMedium)
                                 Spacer(Modifier.height(8.dp))
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    outfit.itemIds.mapNotNull { ClosetRepository.getItem(it) }.forEach {
+                                    outfit.itemIds.mapNotNull { id -> closetItems.firstOrNull { it.id == id } }.forEach {
                                         ItemPhoto(it, Modifier.size(56.dp).clip(RoundedCornerShape(8.dp)))
                                     }
                                 }
                             }
-                            IconButton(onClick = { shareText(context, outfitSummary(outfit)) }) {
+                            IconButton(onClick = { shareText(context, outfitSummary(outfit, closetItems)) }) {
                                 Icon(Icons.Default.Share, contentDescription = "Share outfit")
                             }
                         }
@@ -215,13 +221,16 @@ fun OutfitsTab(modifier: Modifier = Modifier) {
     suggestion?.let { idea ->
         OutfitSuggestionDialog(
             outfit = idea,
+            items = closetItems,
             season = currentSeason(),
             onSave = {
-                ClosetRepository.addOutfit("Idea #${ClosetRepository.outfits.size + 1}", idea.itemIds)
-                Toast.makeText(context, "Outfit saved", Toast.LENGTH_SHORT).show()
-                suggestion = null
+                scope.launch {
+                    ClosetRepository.addOutfit("Idea #${savedOutfits.size + 1}", idea.itemIds)
+                    Toast.makeText(context, "Outfit saved", Toast.LENGTH_SHORT).show()
+                    suggestion = null
+                }
             },
-            onShare = { shareText(context, outfitSummary(idea)) },
+            onShare = { shareText(context, outfitSummary(idea, closetItems)) },
             onDismiss = { suggestion = null }
         )
     }

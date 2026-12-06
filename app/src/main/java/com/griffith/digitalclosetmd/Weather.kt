@@ -23,6 +23,7 @@ import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -190,6 +191,8 @@ fun TodayTab(onAddItem: () -> Unit, onCreateOutfit: () -> Unit, modifier: Modifi
     val scope = rememberCoroutineScope()
     var suggestion by remember { mutableStateOf<Outfit?>(null) }
     var suggestionSaved by remember { mutableStateOf(false) }
+    val closetItems by ClosetRepository.items.collectAsState(initial = emptyList())
+    val savedOutfits by ClosetRepository.outfits.collectAsState(initial = emptyList())
     val weather = WeatherRepository.weather
 
     // 1) GPS fix  2) download weather  3) show it
@@ -235,8 +238,8 @@ fun TodayTab(onAddItem: () -> Unit, onCreateOutfit: () -> Unit, modifier: Modifi
     }
 
     // New weather -> new outfit suggestion chosen for that temperature
-    LaunchedEffect(weather) {
-        suggestion = weather?.let { suggestOutfit(season = seasonForTemperature(it.tempC))
+    LaunchedEffect(weather, closetItems) {
+        suggestion = weather?.let { suggestOutfit(closetItems, season = seasonForTemperature(it.tempC))
         }
         suggestionSaved = false
     }
@@ -286,7 +289,7 @@ fun TodayTab(onAddItem: () -> Unit, onCreateOutfit: () -> Unit, modifier: Modifi
         // Suggested outfit for today's weather
         if (weather != null) {
             val idea = suggestion
-            val items = idea?.itemIds?.mapNotNull { ClosetRepository.getItem(it) } ?: emptyList()
+            val items = idea?.itemIds?.mapNotNull { id -> closetItems.firstOrNull { it.id == id } } ?: emptyList()
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text("Suggested for today", style = MaterialTheme.typography.titleMedium)
@@ -317,6 +320,7 @@ fun TodayTab(onAddItem: () -> Unit, onCreateOutfit: () -> Unit, modifier: Modifi
                         OutlinedButton(
                             onClick = {
                                 suggestion = suggestOutfit(
+                                    closetItems,
                                     avoid = suggestion?.itemIds ?: emptyList(),
                                     season = seasonForTemperature(weather.tempC)
                                 )
@@ -328,15 +332,14 @@ fun TodayTab(onAddItem: () -> Unit, onCreateOutfit: () -> Unit, modifier: Modifi
                             onClick = {
                                 suggestion?.let { outfit ->
                                     if (!suggestionSaved) {
-                                        ClosetRepository.addOutfit(
-                                            "Today #${ClosetRepository.outfits.size + 1}",
-                                            outfit.itemIds
-                                        )
-
-                                        suggestionSaved = true
-
-                                        Toast.makeText(context, "Outfit saved", Toast.LENGTH_SHORT)
-                                            .show()
+                                        scope.launch {
+                                            ClosetRepository.addOutfit(
+                                                "Today #${savedOutfits.size + 1}",
+                                                outfit.itemIds
+                                            )
+                                            suggestionSaved = true
+                                            Toast.makeText(context, "Outfit saved", Toast.LENGTH_SHORT).show()
+                                        }
                                     }
                                 }
                             },

@@ -1,6 +1,8 @@
 package com.griffith.digitalclosetmd
+
 import android.content.Intent
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -9,26 +11,40 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
 
 class ItemDetailActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        // Data received from the previous activity through the intent extra
-        val item = ClosetRepository.getItem(intent.getIntExtra(EXTRA_ITEM_ID, -1))
-        if (item == null) { finish(); return }
-        setContent { DigitalClosetTheme { ItemDetailScreen(item, onClose = { finish() }) } }
+        val itemId = intent.getIntExtra(EXTRA_ITEM_ID, -1)
+        setContent { DigitalClosetTheme { ItemDetailRoute(itemId, onClose = { finish() }) } }
+    }
+}
+
+@Composable
+private fun ItemDetailRoute(itemId: Int, onClose: () -> Unit) {
+    var item by remember { mutableStateOf<ClothingItem?>(null) }
+    LaunchedEffect(itemId) { item = ClosetRepository.getItem(itemId) }
+    val current = item
+    if (current == null) {
+        Box(Modifier.fillMaxSize(), contentAlignment = androidx.compose.ui.Alignment.Center) {
+            CircularProgressIndicator()
+        }
+    } else {
+        ItemDetailScreen(current, onClose)
     }
 }
 
 @Composable
 fun ItemDetailScreen(item: ClothingItem, onClose: () -> Unit) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     Scaffold(topBar = { BackTopBar(item.name, onClose) }) { padding ->
         Column(
             Modifier.padding(padding).padding(16.dp).verticalScroll(rememberScrollState()),
@@ -52,8 +68,13 @@ fun ItemDetailScreen(item: ClothingItem, onClose: () -> Unit) {
                 modifier = Modifier.fillMaxWidth()
             ) { Text("Share item") }
             TextButton(
-                onClick = { ClosetRepository.deleteItem(item.id)
-                    onClose() },
+                onClick = {
+                    scope.launch {
+                        ClosetRepository.deleteItem(item.id)
+                        Toast.makeText(context, "Item deleted", Toast.LENGTH_SHORT).show()
+                        onClose()
+                    }
+                },
                 modifier = Modifier.fillMaxWidth()
             ) { Text("Delete item", color = MaterialTheme.colorScheme.error) }
         }
