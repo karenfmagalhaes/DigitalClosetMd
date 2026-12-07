@@ -106,11 +106,12 @@ fun OutfitBuilderScreen(preselectedId: Int, onClose: () -> Unit) {
                 } else {
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         items(options, key = { it.id }) { item ->
-                            ItemCard(item, Modifier.width(120.dp), selected = selected[cat] == item.id
-                            ) {
+                            ItemCard(item = item, modifier = Modifier.width(120.dp), selected = selected[cat] == item.id, onClick =
+                             {
                                 if (selected[cat] == item.id) { selected.remove(cat) } else { selected[cat] = item.id
                                 }
                             }
+                            )
                         }
                     }
                 }
@@ -161,7 +162,7 @@ fun OutfitBuilderScreen(preselectedId: Int, onClose: () -> Unit) {
                             selected.values.toList()
                         )
 
-                        shareText(context,outfitSummary(outfit))
+                        shareText(context,outfitSummary(outfit, closetItems))
                     },
                     enabled = selected.isNotEmpty(),
                     modifier = Modifier.weight(1f)
