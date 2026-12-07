@@ -17,6 +17,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -153,6 +154,7 @@ fun OutfitsTab(modifier: Modifier = Modifier) {
     val savedOutfits by ClosetRepository.outfits.collectAsState(initial = emptyList())
     val hasAccelerometer = rememberSensorAvailable(Sensor.TYPE_ACCELEROMETER)
     var suggestion by remember { mutableStateOf<Outfit?>(null) }
+    var outfitToDelete by remember {mutableStateOf<Outfit?>(null) }
 
     // Builds a season-aware random outfit; called by a shake or by the Suggest button
     fun suggest() {
@@ -211,13 +213,41 @@ fun OutfitsTab(modifier: Modifier = Modifier) {
                             IconButton(onClick = { shareText(context, outfitSummary(outfit, closetItems)) }) {
                                 Icon(Icons.Default.Share, contentDescription = "Share outfit")
                             }
+                            IconButton(onClick = { outfitToDelete = outfit }) {
+                                Icon(Icons.Default.Delete, contentDescription = "Delete outfit")
+                            }
                         }
                     }
                 }
             }
         }
     }
-
+    outfitToDelete?.let { outfit ->
+        AlertDialog(
+            onDismissRequest = { outfitToDelete = null },
+            title = { Text("Delete outfit?") },
+            text = { Text("Are you sure you want to delete \"${outfit.name}\"?") },
+            confirmButton = {
+                TextButton(onClick = {
+                    scope.launch {
+                        runCatching {
+                            ClosetRepository.deleteOutfit(outfit.id)
+                        }.onSuccess {
+                            Toast.makeText(context, "Outfit deleted", Toast.LENGTH_SHORT
+                            ).show()
+                        }.onFailure {
+                            Toast.makeText( context, "Could not delete outfit", Toast.LENGTH_SHORT
+                            ).show()
+                        }
+                        outfitToDelete = null
+                    }
+                }) { Text("Delete") }
+            },
+            dismissButton = {
+                TextButton(onClick = { outfitToDelete = null }) { Text("Cancel") }
+            }
+        )
+    }
     suggestion?.let { idea ->
         OutfitSuggestionDialog(
             outfit = idea,
