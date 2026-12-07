@@ -52,7 +52,7 @@ fun OutfitBuilderScreen(preselectedId: Int, onClose: () -> Unit) {
 
     // Load the item passed from ItemDetailActivity, if present
     LaunchedEffect(preselectedId, closetItems) {
-        if (preselectedId >= 0) {
+        if (preselectedId >= 0 && selected.isEmpty()) {
             val preselectedItem =
                 closetItems.firstOrNull { it.id == preselectedId }
 

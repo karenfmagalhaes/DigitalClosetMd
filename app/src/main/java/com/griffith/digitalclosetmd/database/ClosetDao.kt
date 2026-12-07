@@ -51,7 +51,7 @@ interface ClosetDao {
     )
 
     @Query(
-        "DELETE FROM outfit_item_cross_ref WHERE outfitId = :outfitId"
+        "DELETE FROM outfit_items WHERE outfitId = :outfitId"
     )
     suspend fun deleteOutfitItems(outfitId: Int)
 
@@ -114,7 +114,7 @@ interface ClosetDao {
         DELETE FROM outfits
         WHERE id NOT IN (
             SELECT outfitId
-            FROM outfit_item_cross_ref
+            FROM outfit_items
             GROUP BY outfitId
             HAVING COUNT(clothingItemId) >= 2
         )
