@@ -27,6 +27,11 @@ import androidx.core.content.FileProvider
 import coil.compose.AsyncImage
 import java.io.File
 import android.hardware.Sensor
+import android.content.Context
+import android.net.Uri
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.IOException
 
 class AddItemActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -56,9 +61,30 @@ fun AddItemScreen(onClose: () -> Unit) {
     val cameraLauncher = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
         if (ok) photoUri = pendingUri
     }
-    // Implicit intent: pick an image from any gallery app
-    val galleryLauncher = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-        if (uri != null) photoUri = uri.toString()
+
+    val galleryLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.PickVisualMedia()
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                runCatching {
+                    copyPhotoToAppStorage(context, uri)
+                }.onSuccess { savedUri ->
+                    photoUri = savedUri
+                    Toast.makeText(
+                        context,
+                        "Photo saved",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }.onFailure { error ->
+                    Toast.makeText(
+                        context,
+                        "Could not save photo: ${error.localizedMessage}",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+            }
+        }
     }
 
     fun launchCamera() {
@@ -120,4 +146,29 @@ fun AddItemScreen(onClose: () -> Unit) {
             ) { Text("Save item") }
         }
     }
+}
+
+private suspend fun copyPhotoToAppStorage(context: Context, sourceUri: Uri
+): String = withContext(Dispatchers.IO) {
+
+    val directory = File(context.filesDir, "photos")
+
+    if (!directory.exists() && !directory.mkdirs()) {
+        throw IOException("Could not create photo directory")
+    }
+
+    val destination = File(
+        directory,
+        "gallery_${System.currentTimeMillis()}"
+    )
+
+    val input = context.contentResolver.openInputStream(sourceUri)
+        ?: throw IOException("Could not open selected image")
+
+    input.use { inputStream ->
+        destination.outputStream().use { outputStream ->
+            inputStream.copyTo(outputStream)
+        }
+    }
+    Uri.fromFile(destination).toString()
 }
