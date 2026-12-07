@@ -37,21 +37,31 @@ private fun ItemDetailRoute(itemId: Int, onClose: () -> Unit) {
             CircularProgressIndicator()
         }
     } else {
-        ItemDetailScreen(current, onClose)
+        ItemDetailScreen(item = current, onClose = onClose, onItemUpdated = { updatedItem ->
+            item = updatedItem } )
+        }
     }
-}
 
 @Composable
-fun ItemDetailScreen(item: ClothingItem, onClose: () -> Unit) {
+fun ItemDetailScreen(item: ClothingItem, onClose: () -> Unit, onItemUpdated: (ClothingItem) -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    Scaffold(topBar = { BackTopBar(item.name, onClose) }) { padding ->
+    var isEditing by remember(item.id) { mutableStateOf(false) }
+    var name by remember(item.id) { mutableStateOf(item.name) }
+    var color by remember(item.id) { mutableStateOf(item.color) }
+    var category by remember(item.id) { mutableStateOf(item.category) }
+    var season by remember(item.id) { mutableStateOf(item.season) }
+    Scaffold(topBar = {
+        BackTopBar(
+            if (isEditing) "Edit item" else item.name,
+            onClose
+        )
+    }) { padding ->
         Column(
             Modifier.padding(padding).padding(16.dp).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             ItemPhoto(item, Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(16.dp)))
-            Text(item.name, style = MaterialTheme.typography.headlineSmall)
             Text("Category: ${item.category.label}")
             Text("Colour: ${item.color}")
             Text("Season: ${item.season}")
